@@ -6,13 +6,16 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -30,3 +33,16 @@ jobs:
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/release/app-release.apk
+
+      # Keeps one fixed download link for the newest build:
+      # https://github.com/MoamenGo/thbat/releases/download/latest/thabat.apk
+      - name: Publish latest APK
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk thabat.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest thabat.apk --prerelease \
+            --title "ثبات · آخر نسخة" \
+            --notes "آخر بناء من main (${GITHUB_SHA::7}). نزّل thabat.apk وثبّته على الموبايل."

@@ -19,7 +19,8 @@ Kotlin، Jetpack Compose (Material 3)، Room، MVVM بـ ViewModel وStateFlow،
 
 ## البناء
 
-كل push على `main` بيشغّل GitHub Actions، وبيطلع ملف APK في تبويب **Actions** تحت اسم `thabat-apk`.
+كل push على `main` بيشغّل GitHub Actions، وآخر نسخة بتتنزل دايمًا من الرابط ده:
+https://github.com/MoamenGo/thbat/releases/download/latest/thabat.apk
 
 محليًا (Android Studio أو سطر الأوامر مع Gradle 8.9 وJDK 17):
 
