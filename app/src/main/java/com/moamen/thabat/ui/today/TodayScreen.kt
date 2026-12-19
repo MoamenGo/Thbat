@@ -59,7 +59,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 @Composable
-fun TodayScreen(onOpenSettings: () -> Unit, vm: TodayViewModel = viewModel()) {
+fun TodayScreen(onOpenSettings: () -> Unit, onOpenAdhkar: (String) -> Unit, vm: TodayViewModel = viewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     var addingTask by remember { mutableStateOf(false) }
     var taskMenu by remember { mutableStateOf<TaskItem?>(null) }
@@ -179,9 +179,18 @@ fun TodayScreen(onOpenSettings: () -> Unit, vm: TodayViewModel = viewModel()) {
                         subtitle = sub,
                         checked = h.done,
                         onToggle = { vm.toggleHabit(h) },
-                        trailing = if (counted) {
-                            { PillButton("+1", onClick = { vm.stepHabit(h, 1) }, filled = false) }
-                        } else null,
+                        trailing = when {
+                            h.habit.id == st.settings.adhkarMorningHabit -> {
+                                { PillButton("اقرأ", onClick = { onOpenAdhkar("morning") }, filled = false) }
+                            }
+                            h.habit.id == st.settings.adhkarEveningHabit -> {
+                                { PillButton("اقرأ", onClick = { onOpenAdhkar("evening") }, filled = false) }
+                            }
+                            counted -> {
+                                { PillButton("+1", onClick = { vm.stepHabit(h, 1) }, filled = false) }
+                            }
+                            else -> null
+                        },
                     )
                 }
             }

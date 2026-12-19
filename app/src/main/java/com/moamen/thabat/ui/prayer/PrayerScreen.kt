@@ -45,6 +45,7 @@ import com.moamen.thabat.domain.Dates
 import com.moamen.thabat.domain.Prayers
 import com.moamen.thabat.ui.components.Chip
 import com.moamen.thabat.ui.components.HeroCard
+import com.moamen.thabat.ui.components.PillButton
 import com.moamen.thabat.ui.components.RowDivider
 import com.moamen.thabat.ui.components.ScreenTitle
 import com.moamen.thabat.ui.components.SectionHeader
@@ -122,7 +123,7 @@ private fun statusColors(status: Int): Pair<Color, Color> = when (status) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PrayerScreen(vm: PrayerViewModel = viewModel()) {
+fun PrayerScreen(onOpenAdhkar: (String) -> Unit, vm: PrayerViewModel = viewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
@@ -202,8 +203,9 @@ fun PrayerScreen(vm: PrayerViewModel = viewModel()) {
                         }
                     }
                 }
-                st.sunrise?.let {
-                    Text("الشروق " + Dates.time12(it), fontSize = 12.sp, color = Th.Muted, modifier = Modifier.padding(top = 6.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(st.sunrise?.let { "الشروق " + Dates.time12(it) } ?: "", fontSize = 12.sp, color = Th.Muted, modifier = Modifier.weight(1f))
+                    PillButton("أذكار بعد الصلاة", onClick = { onOpenAdhkar("after_prayer") }, filled = false)
                 }
             }
         }

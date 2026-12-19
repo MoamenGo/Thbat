@@ -30,9 +30,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.moamen.thabat.notify.PrayerScheduler
 import com.moamen.thabat.ui.components.NavIcons
+import com.moamen.thabat.ui.adhkar.AdhkarScreen
 import com.moamen.thabat.ui.dashboard.DashboardScreen
 import com.moamen.thabat.ui.goals.GoalsScreen
 import com.moamen.thabat.ui.prayer.PrayerScreen
+import com.moamen.thabat.ui.quran.MushafScreen
 import com.moamen.thabat.ui.quran.QuranScreen
 import com.moamen.thabat.ui.settings.SettingsScreen
 import com.moamen.thabat.ui.theme.Th
@@ -70,18 +72,26 @@ private fun Tab.icon(): ImageVector = when (this) {
 @Composable
 private fun ThabatRoot() {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    // Full-screen pages over the tabs: "settings", "mushaf:<page>", "adhkar:<category>".
+    var overlay by rememberSaveable { mutableStateOf("") }
 
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    if (showSettings) {
-        BackHandler { showSettings = false }
-        SettingsScreen(onBack = { showSettings = false })
+    if (overlay.isNotEmpty()) {
+        val close = { overlay = "" }
+        BackHandler { close() }
+        when {
+            overlay == "settings" -> SettingsScreen(onBack = close)
+            overlay.startsWith("mushaf:") -> MushafScreen(startPage = overlay.substringAfter(":").toIntOrNull() ?: 1, onBack = close)
+            overlay.startsWith("adhkar:") -> AdhkarScreen(category = overlay.substringAfter(":"), onBack = close)
+            else -> overlay = ""
+        }
         return
     }
+    val openAdhkar: (String) -> Unit = { overlay = "adhkar:$it" }
 
     Scaffold(
         containerColor = Th.Ground,
@@ -109,9 +119,9 @@ private fun ThabatRoot() {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
-                Tab.Today -> TodayScreen(onOpenSettings = { showSettings = true })
-                Tab.Prayer -> PrayerScreen()
-                Tab.Quran -> QuranScreen()
+                Tab.Today -> TodayScreen(onOpenSettings = { overlay = "settings" }, onOpenAdhkar = openAdhkar)
+                Tab.Prayer -> PrayerScreen(onOpenAdhkar = openAdhkar)
+                Tab.Quran -> QuranScreen(onOpenMushaf = { overlay = "mushaf:$it" }, onOpenAdhkar = openAdhkar)
                 Tab.Goals -> GoalsScreen()
                 Tab.Dashboard -> DashboardScreen()
             }

@@ -1,9 +1,11 @@
 package com.moamen.thabat.ui.quran
 
 import android.app.Application
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,6 +39,7 @@ import com.moamen.thabat.data.HifzPage
 import com.moamen.thabat.domain.AppSettings
 import com.moamen.thabat.domain.Dates
 import com.moamen.thabat.domain.Quran
+import com.moamen.thabat.ui.adhkar.AdhkarCategories
 import com.moamen.thabat.ui.components.BigButton
 import com.moamen.thabat.ui.components.HeroCard
 import com.moamen.thabat.ui.components.PillButton
@@ -89,7 +92,7 @@ private fun masteryColors(m: Int): Pair<Color, Color> = when (m) {
 }
 
 @Composable
-fun QuranScreen(vm: QuranViewModel = viewModel()) {
+fun QuranScreen(onOpenMushaf: (Int) -> Unit, onOpenAdhkar: (String) -> Unit, vm: QuranViewModel = viewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     var addingRange by remember { mutableStateOf(false) }
     var pageMenu by remember { mutableStateOf<HifzPage?>(null) }
@@ -104,6 +107,37 @@ fun QuranScreen(vm: QuranViewModel = viewModel()) {
     ) {
         item {
             ScreenTitle(Dates.fullDate(st.date) + if (isReviewDay) " · يوم مراجعة" else " · يوم حفظ جديد", "القرآن")
+        }
+
+        item { Column {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BigButton(
+                    "افتح المصحف · صفحة ${st.settings.lastPage}",
+                    { onOpenMushaf(st.settings.lastPage) },
+                    Th.Primary, Color.White, Modifier.weight(1f),
+                )
+                BigButton("من الأول", { onOpenMushaf(1) }, Th.Tint, Th.Primary, Modifier.weight(0.5f))
+            }
+            Text(
+                "الصفحة اللي تفضل عليها 20 ثانية بتتحسب في وردك تلقائي.",
+                fontSize = 12.sp, color = Th.Muted, modifier = Modifier.padding(top = 6.dp),
+            )
+        } }
+
+        item {
+            WhiteCard(padding = 16.dp) {
+                Text("الأذكار", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Th.Ink)
+                Text("من حصن المسلم، مع عدّاد لكل ذكر", fontSize = 12.sp, color = Th.Muted, modifier = Modifier.padding(bottom = 10.dp))
+                AdhkarCategories.core.chunked(3).forEach { row ->
+                    Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (id, label) ->
+                            BigButton(label, { onOpenAdhkar(id) }, Th.Tint, Th.Primary, Modifier.weight(1f))
+                        }
+                        repeat(3 - row.size) { Box(Modifier.weight(1f)) }
+                    }
+                }
+                BigButton("أذكار متنوعة (كل حصن المسلم)", { onOpenAdhkar(AdhkarCategories.MISC) }, Color.White, Th.Primary, Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Th.Primary))
+            }
         }
 
         item {
@@ -188,7 +222,10 @@ fun QuranScreen(vm: QuranViewModel = viewModel()) {
                         BigButton("تم الحفظ ✓", {}, Th.Amber, Th.Ink, Modifier.fillMaxWidth())
                     } else {
                         Text("صفحة $page · سورة ${Quran.surahOf(page)}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        BigButton("سجّل إنك حفظتها", { vm.markMemorized() }, Color.White, Th.Primary, Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BigButton("افتح الصفحة", { onOpenMushaf(page) }, Th.OnPrimarySoft, Color.White, Modifier.weight(1f))
+                            BigButton("سجّل إنك حفظتها", { vm.markMemorized() }, Color.White, Th.Primary, Modifier.weight(1.4f))
+                        }
                     }
                 }
                 Row {

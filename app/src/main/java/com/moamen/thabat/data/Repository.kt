@@ -131,6 +131,46 @@ class Repository(private val db: ThabatDb) {
     suspend fun reviewPages(pages: List<HifzPage>, date: LocalDate) =
         dao.upsertHifz(pages.map { it.copy(lastReview = date.toString()) })
 
+    /** A page read in the in-app mushaf: counts one page toward today's wird and moves the khatma there. */
+    suspend fun readMushafPage(date: LocalDate, page: Int) {
+        val k = date.toString()
+        val current = dao.readingOn(k)?.pages ?: 0
+        dao.upsertReading(QuranReading(k, current + 1))
+        setSetting(AppSettings.KHATMA_PAGE, page.coerceIn(0, Quran.PAGES - 1).toString())
+    }
+
+    suspend fun saveLastPage(page: Int) = setSetting(AppSettings.LAST_PAGE, page.toString())
+
+    // ---------- Adhkar ----------
+
+    /**
+     * Morning and evening adhkar count as habits in the daily score. They are created once;
+     * if the user deletes one, its key stays and it is not created again.
+     */
+    suspend fun ensureAdhkarHabits() {
+        val keys = dao.settingsOnce().associate { it.key to it.value }
+        val today = LocalDate.now().toString()
+        if (keys[AppSettings.HABIT_MORNING] == null) {
+            val id = dao.insertHabit(Habit(name = "أذكار الصباح", domain = "deen", sortOrder = -2, createdAt = today))
+            setSetting(AppSettings.HABIT_MORNING, id.toString())
+        }
+        if (keys[AppSettings.HABIT_EVENING] == null) {
+            val id = dao.insertHabit(Habit(name = "أذكار المساء", domain = "deen", sortOrder = -1, createdAt = today))
+            setSetting(AppSettings.HABIT_EVENING, id.toString())
+        }
+    }
+
+    /** Marks the matching habit done when a morning or evening adhkar session is finished. */
+    suspend fun completeAdhkar(groupId: String, date: LocalDate) {
+        val s = settingsOnce()
+        val habitId = when (groupId) {
+            "morning" -> s.adhkarMorningHabit
+            "evening" -> s.adhkarEveningHabit
+            else -> null
+        } ?: return
+        dao.upsertHabitLog(HabitLog(habitId, date.toString(), 1))
+    }
+
     // ---------- Stats ----------
 
     private class Raw(

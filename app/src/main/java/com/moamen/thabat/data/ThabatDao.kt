@@ -44,6 +44,9 @@ interface ThabatDao {
     @Upsert
     suspend fun upsertHabit(habit: Habit)
 
+    @Insert
+    suspend fun insertHabit(habit: Habit): Long
+
     @Delete
     suspend fun deleteHabit(habit: Habit)
 

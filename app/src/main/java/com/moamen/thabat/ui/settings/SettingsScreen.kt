@@ -135,6 +135,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetAll() = viewModelScope.launch {
         repo.clearAll()
+        repo.ensureAdhkarHabits()
         toast("اتمسحت كل البيانات")
     }
 }
@@ -290,7 +291,17 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel()) {
             }
         }
 
-        item { Text("ثبات · الإصدار 0.1.0", fontSize = 12.sp, color = Th.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+        item {
+            Group("مصادر المحتوى") {
+                Text(
+                    "نص المصحف بالرسم العثماني من الموسوعة القرآنية (QuranEnc) عن طريق quran-json، وتقسيم الصفحات حسب مصحف المدينة من quran-meta. " +
+                        "الأذكار من كتاب حصن المسلم لسعيد بن وهف القحطاني عن طريق hisnul-muslim-data.",
+                    fontSize = 12.sp, color = Th.Muted, modifier = Modifier.padding(16.dp),
+                )
+            }
+        }
+
+        item { Text("ثبات · الإصدار 0.2.0", fontSize = 12.sp, color = Th.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
     }
 
     if (newHabit || editingHabit != null) {

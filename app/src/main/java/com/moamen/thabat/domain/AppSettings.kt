@@ -18,6 +18,9 @@ data class AppSettings(
     val weightHabits: Int = 25,
     val weightTasks: Int = 25,
     val weightQuran: Int = 20,
+    val lastPage: Int = 1,
+    val adhkarMorningHabit: Long? = null,
+    val adhkarEveningHabit: Long? = null,
 ) {
     val city: City get() = Cities.list.getOrElse(cityIndex) { Cities.list[0] }
 
@@ -32,6 +35,9 @@ data class AppSettings(
         const val KHATMA_PAGE = "khatma_page"
         const val KHATMA_COUNT = "khatma_count"
         const val WEIGHTS = "weights"
+        const val LAST_PAGE = "mushaf_last_page"
+        const val HABIT_MORNING = "habit_adhkar_morning"
+        const val HABIT_EVENING = "habit_adhkar_evening"
 
         fun from(entries: List<SettingEntry>): AppSettings {
             val m = entries.associate { it.key to it.value }
@@ -51,6 +57,9 @@ data class AppSettings(
                 weightHabits = weights?.get(1) ?: d.weightHabits,
                 weightTasks = weights?.get(2) ?: d.weightTasks,
                 weightQuran = weights?.get(3) ?: d.weightQuran,
+                lastPage = m[LAST_PAGE]?.toIntOrNull() ?: d.lastPage,
+                adhkarMorningHabit = m[HABIT_MORNING]?.toLongOrNull(),
+                adhkarEveningHabit = m[HABIT_EVENING]?.toLongOrNull(),
             )
         }
     }
