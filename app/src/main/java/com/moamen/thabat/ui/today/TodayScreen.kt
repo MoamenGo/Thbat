@@ -34,11 +34,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.moamen.thabat.data.Book
 import com.moamen.thabat.data.Goal
 import com.moamen.thabat.data.TaskItem
 import com.moamen.thabat.domain.Dates
@@ -54,15 +56,19 @@ import com.moamen.thabat.ui.components.ScoreRing
 import com.moamen.thabat.ui.components.SectionHeader
 import com.moamen.thabat.ui.components.TextInput
 import com.moamen.thabat.ui.components.WhiteCard
+import com.moamen.thabat.ui.reading.PagesDialog
+import com.moamen.thabat.ui.reading.openBook
 import com.moamen.thabat.ui.theme.Th
 import java.time.LocalDate
 import java.time.LocalTime
 
 @Composable
-fun TodayScreen(onOpenSettings: () -> Unit, onOpenAdhkar: (String) -> Unit, vm: TodayViewModel = viewModel()) {
+fun TodayScreen(onOpenSettings: () -> Unit, onOpenAdhkar: (String) -> Unit, onOpenReading: () -> Unit, vm: TodayViewModel = viewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     var addingTask by remember { mutableStateOf(false) }
     var taskMenu by remember { mutableStateOf<TaskItem?>(null) }
+    var bookPages by remember { mutableStateOf<Book?>(null) }
+    val context = LocalContext.current
     val isToday = st.date == LocalDate.now()
 
     LazyColumn(
@@ -161,6 +167,34 @@ fun TodayScreen(onOpenSettings: () -> Unit, onOpenAdhkar: (String) -> Unit, vm: 
         }
 
         item { Column {
+            SectionHeader("القراءة", "المكتبة", onOpenReading)
+            WhiteCard(Modifier.padding(top = 10.dp)) {
+                if (st.reading.isEmpty()) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("مفيش كتاب بتقرأه دلوقتي", fontSize = 13.sp, color = Th.Muted, modifier = Modifier.weight(1f))
+                        PillButton("اختار كتاب", onClick = onOpenReading)
+                    }
+                }
+                st.reading.forEachIndexed { i, b ->
+                    if (i > 0) RowDivider()
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(b.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Th.Ink)
+                        if (b.totalPages > 0) {
+                            ProgressBar(b.pagesRead / b.totalPages.toFloat(), height = 6.dp)
+                            Text("${b.pagesRead} من ${b.totalPages} صفحة", fontSize = 12.sp, color = Th.Muted)
+                        } else {
+                            Text("قريت ${b.pagesRead} صفحة", fontSize = 12.sp, color = Th.Muted)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PillButton("+ صفحات", onClick = { bookPages = b })
+                            if (b.url.isNotBlank()) PillButton("افتح", onClick = { openBook(context, b.url) }, filled = false)
+                        }
+                    }
+                }
+            }
+        } }
+
+        item { Column {
             SectionHeader("العادات", "إدارة العادات", onOpenSettings)
             WhiteCard(Modifier.padding(top = 10.dp)) {
                 if (st.habits.isEmpty()) EmptyNote("مفيش عادات النهارده. ضيف عاداتك من الإعدادات.")
@@ -215,6 +249,13 @@ fun TodayScreen(onOpenSettings: () -> Unit, onOpenAdhkar: (String) -> Unit, vm: 
             }
             Text("اضغط مطولًا على مهمة لتعديلها أو تأجيلها أو حذفها.", color = Th.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         } }
+    }
+
+    bookPages?.let { b ->
+        PagesDialog(b, onDismiss = { bookPages = null }) { n ->
+            vm.addBookPages(b, n)
+            bookPages = null
+        }
     }
 
     if (addingTask) {

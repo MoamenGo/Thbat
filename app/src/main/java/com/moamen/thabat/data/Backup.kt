@@ -48,6 +48,14 @@ object Backup {
             JSONObject().put("periodType", r.periodType).put("periodKey", r.periodKey).put("wentWell", r.wentWell)
                 .put("postponed", r.postponed).put("rating", r.rating)
         })
+        root.put("books", arr(dao.allBooks()) { b ->
+            JSONObject().put("id", b.id).put("title", b.title).put("author", b.author).put("category", b.category)
+                .put("url", b.url).put("status", b.status).put("pagesRead", b.pagesRead).put("totalPages", b.totalPages)
+                .put("suggested", b.suggested).put("addedAt", b.addedAt).put("finishedAt", b.finishedAt ?: JSONObject.NULL)
+        })
+        root.put("bookLogs", arr(dao.allBookLogs()) { l ->
+            JSONObject().put("bookId", l.bookId).put("date", l.date).put("pages", l.pages)
+        })
         root.put("settings", arr(dao.settingsOnce()) { s -> JSONObject().put("key", s.key).put("value", s.value) })
         return root.toString(2)
     }
@@ -86,6 +94,12 @@ object Backup {
             PeriodReview(o.getString("periodType"), o.getString("periodKey"), o.optString("wentWell"),
                 o.optString("postponed"), o.optInt("rating"))
         })
+        dao.insertBooks(list(root, "books") { o ->
+            Book(o.getLong("id"), o.getString("title"), o.optString("author"), o.optString("category"), o.optString("url"),
+                o.optInt("status"), o.optInt("pagesRead"), o.optInt("totalPages"), o.optBoolean("suggested"),
+                o.getString("addedAt"), if (o.isNull("finishedAt")) null else o.optString("finishedAt"))
+        })
+        dao.insertBookLogs(list(root, "bookLogs") { o -> BookLog(o.getLong("bookId"), o.getString("date"), o.getInt("pages")) })
         dao.insertSettings(list(root, "settings") { o -> SettingEntry(o.getString("key"), o.getString("value")) })
     }
 

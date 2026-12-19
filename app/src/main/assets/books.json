@@ -1,0 +1,38 @@
+{
+ "source": "مؤسسة هنداوي · مكتبة صفحات (safahat.org) — كتب متاحة مجانًا للقراءة والتحميل",
+ "books": [
+  {"title": "الذكاء الاصطناعي: مقدمة قصيرة جدًّا", "category": "الذكاء الاصطناعي والتقنية", "url": "https://www.safahat.org/books/48149074/"},
+  {"title": "ذكاء اصطناعي متوافق مع البشر: حتى لا تفرض الآلات سيطرتها على العالم", "category": "الذكاء الاصطناعي والتقنية", "url": "https://www.safahat.org/books/25350464/"},
+  {"title": "أخلاقيات الذكاء الاصطناعي", "category": "الذكاء الاصطناعي والتقنية", "url": "https://www.safahat.org/books/57073919/"},
+  {"title": "علم الكمبيوتر: مقدمة قصيرة جدًّا", "category": "الذكاء الاصطناعي والتقنية", "url": "https://www.safahat.org/books/13726364/"},
+  {"title": "التفكير الحوسبي", "category": "الذكاء الاصطناعي والتقنية", "url": "https://www.safahat.org/books/14842524/"},
+  {"title": "علم البيانات", "category": "الذكاء الاصطناعي والتقنية", "url": "https://www.safahat.org/books/72952028/"},
+  {"title": "البيانات الضخمة: مقدمة قصيرة جدًّا", "category": "الذكاء الاصطناعي والتقنية", "url": "https://www.safahat.org/books/70929638/"},
+  {"title": "علم التشفير: مقدمة قصيرة جدًّا", "category": "الذكاء الاصطناعي والتقنية", "url": "https://www.safahat.org/books/42580475/"},
+  {"title": "علم الروبوتات: مقدمة قصيرة جدًّا", "category": "الذكاء الاصطناعي والتقنية", "url": "https://www.safahat.org/books/60592846/"},
+
+  {"title": "ما الفائدة؟: الفعالية اللامعقولة للرياضيات", "category": "العلوم والرياضيات", "url": "https://www.safahat.org/books/94717039/"},
+  {"title": "فلسفة علم الفيزياء: مقدمة قصيرة جدًّا", "category": "العلوم والرياضيات", "url": "https://www.safahat.org/books/16414153/"},
+  {"title": "الفيزياء الفلكية: مقدمة قصيرة جدًّا", "category": "العلوم والرياضيات", "url": "https://www.safahat.org/books/58169180/"},
+  {"title": "علم الأحياء التخليقي: مقدمة قصيرة جدًّا", "category": "العلوم والرياضيات", "url": "https://www.safahat.org/books/42830286/"},
+  {"title": "نماذج العقل: كيف شكلت الفيزياء والهندسة والرياضيات فهمنا للدماغ", "category": "العلوم والرياضيات", "url": "https://www.safahat.org/books/61535725/"},
+
+  {"title": "رواد في الطب: أعظم إنجازاتنا في علاج أكثر الأمراض فتكًا", "category": "الطب والصحة", "url": "https://www.safahat.org/books/37406150/"},
+  {"title": "يوميات السرطان: حل أعمق أسرار الطب", "category": "الطب والصحة", "url": "https://www.safahat.org/books/82690969/"},
+  {"title": "علم الأوبئة: مقدمة قصيرة جدًّا", "category": "الطب والصحة", "url": "https://www.safahat.org/books/41724208/"},
+  {"title": "شفاء: رحلة في علم سيطرة العقل على الجسد", "category": "الطب والصحة", "url": "https://www.safahat.org/books/29382427/"},
+
+  {"title": "التفكير والاستدلال: مقدمة قصيرة جدًّا", "category": "التفكير وتطوير الذات", "url": "https://www.safahat.org/books/13973702/"},
+  {"title": "العقلانية: تعريفها وأسباب ندرتها وأهميتها", "category": "التفكير وتطوير الذات", "url": "https://www.safahat.org/books/70318358/"},
+  {"title": "لماذا تعتمد على الحظ؟: فن وعلم اتخاذ القرارات الصائبة", "category": "التفكير وتطوير الذات", "url": "https://www.safahat.org/books/96495040/"},
+  {"title": "السعادة", "category": "التفكير وتطوير الذات", "url": "https://www.safahat.org/books/75246202/"},
+  {"title": "تغيُّر العقل: كيف تترك التقنيات الرقمية بصماتها على أدمغتنا", "category": "التفكير وتطوير الذات", "url": "https://www.safahat.org/books/96094025/"},
+
+  {"title": "ريادة الأعمال: مقدمة قصيرة جدًّا", "category": "ريادة الأعمال والتسويق", "url": "https://www.safahat.org/books/93141694/"},
+  {"title": "التسويق: مقدمة قصيرة جدًّا", "category": "ريادة الأعمال والتسويق", "url": "https://www.safahat.org/books/51749353/"},
+  {"title": "الجمهور: التسويق في عالم رقمي", "category": "ريادة الأعمال والتسويق", "url": "https://www.safahat.org/books/95393170/"},
+  {"title": "ماكينة الأفكار: كيف يمكن إنتاج الأفكار صناعيًّا", "category": "ريادة الأعمال والتسويق", "url": "https://www.safahat.org/books/20271796/"},
+
+  {"title": "الأيام", "author": "طه حسين", "category": "أدب وسيرة", "url": "https://www.safahat.org/books/62042949/"}
+ ]
+}

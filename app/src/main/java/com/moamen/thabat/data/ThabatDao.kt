@@ -107,6 +107,31 @@ interface ThabatDao {
     @Upsert
     suspend fun upsertReview(review: PeriodReview)
 
+    // Reading
+    @Query("SELECT * FROM books ORDER BY status = 1 DESC, id")
+    fun books(): Flow<List<Book>>
+
+    @Query("SELECT * FROM books WHERE status = 1 ORDER BY id")
+    fun booksReading(): Flow<List<Book>>
+
+    @Upsert
+    suspend fun upsertBook(book: Book)
+
+    @Delete
+    suspend fun deleteBook(book: Book)
+
+    @Query("DELETE FROM book_logs WHERE bookId = :bookId")
+    suspend fun deleteBookLogs(bookId: Long)
+
+    @Query("SELECT * FROM book_logs WHERE date BETWEEN :from AND :to")
+    fun bookLogsBetween(from: String, to: String): Flow<List<BookLog>>
+
+    @Query("SELECT * FROM book_logs WHERE bookId = :bookId AND date = :date")
+    suspend fun bookLogOn(bookId: Long, date: String): BookLog?
+
+    @Upsert
+    suspend fun upsertBookLog(log: BookLog)
+
     // Settings
     @Query("SELECT * FROM settings")
     fun settings(): Flow<List<SettingEntry>>
@@ -128,6 +153,8 @@ interface ThabatDao {
     @Query("SELECT * FROM hifz_pages") suspend fun allHifz(): List<HifzPage>
     @Query("SELECT * FROM period_items") suspend fun allPeriodItems(): List<PeriodItem>
     @Query("SELECT * FROM period_reviews") suspend fun allReviews(): List<PeriodReview>
+    @Query("SELECT * FROM books") suspend fun allBooks(): List<Book>
+    @Query("SELECT * FROM book_logs") suspend fun allBookLogs(): List<BookLog>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertGoals(items: List<Goal>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertTasks(items: List<TaskItem>)
@@ -140,4 +167,6 @@ interface ThabatDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertPeriodItems(items: List<PeriodItem>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertReviews(items: List<PeriodReview>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSettings(items: List<SettingEntry>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertBooks(items: List<Book>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertBookLogs(items: List<BookLog>)
 }

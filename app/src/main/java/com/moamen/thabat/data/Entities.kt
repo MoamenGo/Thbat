@@ -87,4 +87,23 @@ data class PeriodReview(
 @Entity(tableName = "settings")
 data class SettingEntry(@PrimaryKey val key: String, val value: String)
 
+/** status: 0 want to read, 1 reading, 2 finished. */
+@Entity(tableName = "books")
+data class Book(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val author: String,
+    val category: String,
+    val url: String,
+    val status: Int = 0,
+    val pagesRead: Int = 0,
+    val totalPages: Int = 0,
+    val suggested: Boolean = false,
+    val addedAt: String,
+    val finishedAt: String? = null,
+)
+
+@Entity(tableName = "book_logs", primaryKeys = ["bookId", "date"])
+data class BookLog(val bookId: Long, val date: String, val pages: Int)
+
 data class GoalTaskCount(val goalId: Long, val total: Int, val done: Int)

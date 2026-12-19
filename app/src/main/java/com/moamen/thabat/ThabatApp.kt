@@ -15,10 +15,18 @@ class ThabatApp : Application() {
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    suspend fun seedBooks() {
+        val json = assets.open("books.json").use { it.readBytes().decodeToString() }
+        repository.ensureSeedBooks(json)
+    }
+
     override fun onCreate() {
         super.onCreate()
         repository = Repository(ThabatDb.get(this))
         PrayerScheduler.createChannel(this)
-        appScope.launch { repository.ensureAdhkarHabits() }
+        appScope.launch {
+            repository.ensureAdhkarHabits()
+            seedBooks()
+        }
     }
 }

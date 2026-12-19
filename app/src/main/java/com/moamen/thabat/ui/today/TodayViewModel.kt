@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.moamen.thabat.ThabatApp
+import com.moamen.thabat.data.Book
 import com.moamen.thabat.data.Goal
 import com.moamen.thabat.data.HabitDay
 import com.moamen.thabat.data.PrayerSlot
@@ -29,10 +30,11 @@ data class TodayState(
     val pages: Int = 0,
     val settings: AppSettings = AppSettings(),
     val stats: DayStats? = null,
+    val reading: List<Book> = emptyList(),
 )
 
 private class Part1(val prayers: List<PrayerSlot>, val habits: List<HabitDay>, val tasks: List<TaskItem>)
-private class Part2(val pages: Int, val settings: AppSettings, val goals: List<Goal>, val stats: DayStats?)
+private class Part2(val pages: Int, val settings: AppSettings, val goals: List<Goal>, val stats: DayStats?, val reading: List<Book>)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TodayViewModel(app: Application) : AndroidViewModel(app) {
@@ -42,10 +44,12 @@ class TodayViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<TodayState> = date.flatMapLatest { d ->
         val k = d.toString()
         val a = combine(repo.prayerSlots(d), repo.habitDays(d), repo.dao.tasksOn(k)) { p, h, t -> Part1(p, h, t) }
-        val b = combine(repo.dao.readingBetween(k, k), repo.settings, repo.dao.goals(), repo.dayStatsBetween(d, d)) { r, s, g, st ->
-            Part2(r.firstOrNull()?.pages ?: 0, s, g, st.firstOrNull())
+        val b = combine(
+            repo.dao.readingBetween(k, k), repo.settings, repo.dao.goals(), repo.dayStatsBetween(d, d), repo.dao.booksReading(),
+        ) { r, s, g, st, books ->
+            Part2(r.firstOrNull()?.pages ?: 0, s, g, st.firstOrNull(), books)
         }
-        combine(a, b) { x, y -> TodayState(d, x.prayers, x.habits, x.tasks, y.goals, y.pages, y.settings, y.stats) }
+        combine(a, b) { x, y -> TodayState(d, x.prayers, x.habits, x.tasks, y.goals, y.pages, y.settings, y.stats, y.reading) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayState())
 
     fun shiftDay(days: Long) {
@@ -86,4 +90,6 @@ class TodayViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addPages(delta: Int) = viewModelScope.launch { repo.addPages(date.value, delta) }
+
+    fun addBookPages(book: Book, pages: Int) = viewModelScope.launch { repo.addBookPages(book, pages, date.value) }
 }

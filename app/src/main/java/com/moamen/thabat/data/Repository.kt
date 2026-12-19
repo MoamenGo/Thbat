@@ -25,6 +25,10 @@ data class HabitDay(val habit: Habit, val value: Int, val streak: Int) {
 class Repository(private val db: ThabatDb) {
     val dao: ThabatDao = db.dao()
 
+    companion object {
+        private const val BOOKS_SEEDED = "books_seeded_v1"
+    }
+
     // ---------- Settings ----------
 
     val settings: Flow<AppSettings> = dao.settings().map { AppSettings.from(it) }
@@ -169,6 +173,54 @@ class Repository(private val db: ThabatDb) {
             else -> null
         } ?: return
         dao.upsertHabitLog(HabitLog(habitId, date.toString(), 1))
+    }
+
+    // ---------- Reading ----------
+
+    /** Adds the suggested free books once (and again after a full reset). */
+    suspend fun ensureSeedBooks(json: String) {
+        if (dao.settingsOnce().any { it.key == BOOKS_SEEDED }) return
+        val root = org.json.JSONObject(json)
+        val arr = root.getJSONArray("books")
+        val today = LocalDate.now().toString()
+        dao.insertBooks((0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            Book(
+                title = o.getString("title"),
+                author = o.optString("author"),
+                category = o.getString("category"),
+                url = o.getString("url"),
+                suggested = true,
+                addedAt = today,
+            )
+        })
+        setSetting(BOOKS_SEEDED, "1")
+    }
+
+    /** Logs pages read today for a book and finishes it when the last page is reached. */
+    suspend fun addBookPages(book: Book, pages: Int, date: LocalDate) {
+        if (pages <= 0) return
+        val k = date.toString()
+        val log = dao.bookLogOn(book.id, k)
+        dao.upsertBookLog(BookLog(book.id, k, (log?.pages ?: 0) + pages))
+        var read = book.pagesRead + pages
+        if (book.totalPages > 0) read = read.coerceAtMost(book.totalPages)
+        val finished = book.totalPages > 0 && read >= book.totalPages
+        dao.upsertBook(
+            book.copy(
+                pagesRead = read,
+                status = if (finished) 2 else 1,
+                finishedAt = if (finished) k else book.finishedAt,
+            ),
+        )
+    }
+
+    suspend fun setBookStatus(book: Book, status: Int, date: LocalDate) =
+        dao.upsertBook(book.copy(status = status, finishedAt = if (status == 2) date.toString() else null))
+
+    suspend fun deleteBook(book: Book) {
+        dao.deleteBookLogs(book.id)
+        dao.deleteBook(book)
     }
 
     // ---------- Stats ----------
