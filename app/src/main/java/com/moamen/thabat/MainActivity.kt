@@ -1,0 +1,120 @@
+package com.moamen.thabat
+
+import android.Manifest
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.moamen.thabat.notify.PrayerScheduler
+import com.moamen.thabat.ui.components.NavIcons
+import com.moamen.thabat.ui.dashboard.DashboardScreen
+import com.moamen.thabat.ui.goals.GoalsScreen
+import com.moamen.thabat.ui.prayer.PrayerScreen
+import com.moamen.thabat.ui.quran.QuranScreen
+import com.moamen.thabat.ui.settings.SettingsScreen
+import com.moamen.thabat.ui.theme.Th
+import com.moamen.thabat.ui.theme.ThabatTheme
+import com.moamen.thabat.ui.today.TodayScreen
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        PrayerScheduler.scheduleNextAsync(this)
+        setContent {
+            ThabatTheme {
+                ThabatRoot()
+            }
+        }
+    }
+}
+
+enum class Tab(val label: String) {
+    Today("اليوم"),
+    Prayer("الصلاة"),
+    Quran("القرآن"),
+    Goals("الأهداف"),
+    Dashboard("الداشبورد"),
+}
+
+private fun Tab.icon(): ImageVector = when (this) {
+    Tab.Today -> NavIcons.today
+    Tab.Prayer -> NavIcons.prayer
+    Tab.Quran -> NavIcons.quran
+    Tab.Goals -> NavIcons.goals
+    Tab.Dashboard -> NavIcons.dashboard
+}
+
+@Composable
+private fun ThabatRoot() {
+    var tab by rememberSaveable { mutableStateOf(Tab.Today) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    if (showSettings) {
+        BackHandler { showSettings = false }
+        SettingsScreen(onBack = { showSettings = false })
+        return
+    }
+
+    Scaffold(
+        containerColor = Th.Ground,
+        bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                Tab.entries.forEach { t ->
+                    NavigationBarItem(
+                        selected = tab == t,
+                        onClick = { tab = t },
+                        icon = { Icon(t.icon(), contentDescription = null) },
+                        label = {
+                            Text(t.label, fontSize = 11.sp, fontWeight = if (tab == t) FontWeight.Bold else FontWeight.Medium)
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Th.Primary,
+                            selectedTextColor = Th.Primary,
+                            indicatorColor = Th.Tint,
+                            unselectedIconColor = Th.Muted,
+                            unselectedTextColor = Th.Muted,
+                        ),
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (tab) {
+                Tab.Today -> TodayScreen(onOpenSettings = { showSettings = true })
+                Tab.Prayer -> PrayerScreen()
+                Tab.Quran -> QuranScreen()
+                Tab.Goals -> GoalsScreen()
+                Tab.Dashboard -> DashboardScreen()
+            }
+        }
+    }
+}

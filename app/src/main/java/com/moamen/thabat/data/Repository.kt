@@ -1,0 +1,177 @@
+package com.moamen.thabat.data
+
+import com.moamen.thabat.domain.AppSettings
+import com.moamen.thabat.domain.DayStats
+import com.moamen.thabat.domain.Dates
+import com.moamen.thabat.domain.PrayTimes
+import com.moamen.thabat.domain.Prayers
+import com.moamen.thabat.domain.Quran
+import com.moamen.thabat.domain.Scoring
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+data class PrayerSlot(val index: Int, val name: String, val time: LocalTime, val status: Int, val jamaa: Boolean)
+
+data class HabitDay(val habit: Habit, val value: Int, val streak: Int) {
+    val done: Boolean get() = value >= habit.target
+}
+
+class Repository(private val db: ThabatDb) {
+    val dao: ThabatDao = db.dao()
+
+    // ---------- Settings ----------
+
+    val settings: Flow<AppSettings> = dao.settings().map { AppSettings.from(it) }
+
+    suspend fun settingsOnce(): AppSettings = AppSettings.from(dao.settingsOnce())
+
+    suspend fun setSetting(key: String, value: String) = dao.upsertSetting(SettingEntry(key, value))
+
+    // ---------- Prayer ----------
+
+    fun prayerTimes(date: LocalDate, s: AppSettings): PrayTimes.Times {
+        val zone = ZoneId.systemDefault()
+        val tz = date.atTime(12, 0).atZone(zone).offset.totalSeconds / 3600.0
+        return PrayTimes.times(date, s.city.lat, s.city.lng, tz, s.offsets)
+    }
+
+    fun prayerSlots(date: LocalDate): Flow<List<PrayerSlot>> {
+        val k = date.toString()
+        return combine(dao.prayersBetween(k, k), settings) { logs, s ->
+            val times = prayerTimes(date, s).prayers
+            (0..4).map { i ->
+                val log = logs.firstOrNull { it.prayer == i }
+                PrayerSlot(i, Prayers.names[i], times[i], log?.status ?: 0, log?.jamaa ?: false)
+            }
+        }
+    }
+
+    suspend fun setPrayer(date: LocalDate, index: Int, status: Int, jamaa: Boolean) =
+        dao.upsertPrayer(PrayerLog(date.toString(), index, status, jamaa))
+
+    // ---------- Habits ----------
+
+    fun habitDays(date: LocalDate): Flow<List<HabitDay>> {
+        val from = date.minusDays(180).toString()
+        return combine(dao.habits(), dao.habitLogsBetween(from, date.toString())) { habits, logs ->
+            val byHabit = logs.groupBy { it.habitId }
+            habits.filter { Scoring.isScheduled(it, date) }.map { h ->
+                val values = byHabit[h.id].orEmpty().associate { it.date to it.value }
+                HabitDay(h, values[date.toString()] ?: 0, streak(h, values, date))
+            }
+        }
+    }
+
+    /** Consecutive scheduled days reaching the target, ending today (or yesterday if today is still open). */
+    private fun streak(habit: Habit, values: Map<String, Int>, date: LocalDate): Int {
+        var d = date
+        if ((values[d.toString()] ?: 0) < habit.target) d = d.minusDays(1)
+        var count = 0
+        repeat(180) {
+            if (d.toString() < habit.createdAt) return count
+            if (Scoring.isScheduled(habit, d)) {
+                if ((values[d.toString()] ?: 0) >= habit.target) count++ else return count
+            }
+            d = d.minusDays(1)
+        }
+        return count
+    }
+
+    suspend fun setHabitValue(habit: Habit, date: LocalDate, value: Int) =
+        dao.upsertHabitLog(HabitLog(habit.id, date.toString(), value.coerceAtLeast(0)))
+
+    suspend fun saveHabit(habit: Habit) = dao.upsertHabit(habit)
+
+    suspend fun deleteHabit(habit: Habit) {
+        dao.deleteHabitLogs(habit.id)
+        dao.deleteHabit(habit)
+    }
+
+    // ---------- Quran ----------
+
+    /** Adds (or removes) read pages for a day and moves the khatma forward. */
+    suspend fun addPages(date: LocalDate, delta: Int) {
+        val k = date.toString()
+        val current = dao.readingOn(k)?.pages ?: 0
+        val next = (current + delta).coerceAtLeast(0)
+        val applied = next - current
+        if (applied == 0) return
+        dao.upsertReading(QuranReading(k, next))
+        val s = settingsOnce()
+        var page = s.khatmaPage + applied
+        var count = s.khatmaCount
+        while (page >= Quran.PAGES) {
+            page -= Quran.PAGES
+            count++
+        }
+        if (page < 0) page = 0
+        setSetting(AppSettings.KHATMA_PAGE, page.toString())
+        setSetting(AppSettings.KHATMA_COUNT, count.toString())
+    }
+
+    suspend fun markMemorized(date: LocalDate) {
+        val s = settingsOnce()
+        val page = s.hifzNext.coerceIn(1, Quran.PAGES)
+        dao.upsertHifz(listOf(HifzPage(page = page, mastery = 1, memorizedOn = date.toString())))
+        setSetting(AppSettings.HIFZ_NEXT, (page + 1).coerceAtMost(Quran.PAGES).toString())
+    }
+
+    suspend fun addMemorizedRange(from: Int, to: Int, date: LocalDate) {
+        val a = minOf(from, to).coerceIn(1, Quran.PAGES)
+        val b = maxOf(from, to).coerceIn(1, Quran.PAGES)
+        dao.upsertHifz((a..b).map { HifzPage(page = it, mastery = 0, memorizedOn = date.toString()) })
+    }
+
+    suspend fun reviewPages(pages: List<HifzPage>, date: LocalDate) =
+        dao.upsertHifz(pages.map { it.copy(lastReview = date.toString()) })
+
+    // ---------- Stats ----------
+
+    private class Raw(
+        val prayers: List<PrayerLog>,
+        val habits: List<Habit>,
+        val habitLogs: List<HabitLog>,
+        val tasks: List<TaskItem>,
+        val reading: List<QuranReading>,
+    )
+
+    fun dayStatsBetween(from: LocalDate, to: LocalDate): Flow<List<DayStats>> {
+        val f = from.toString()
+        val t = to.toString()
+        val raw = combine(
+            dao.prayersBetween(f, t),
+            dao.habits(),
+            dao.habitLogsBetween(f, t),
+            dao.tasksBetween(f, t),
+            dao.readingBetween(f, t),
+        ) { p, h, hl, tk, r -> Raw(p, h, hl, tk, r) }
+        return combine(raw, settings) { r, s ->
+            val prayersByDay = r.prayers.groupBy { it.date }
+            val logsByDay = r.habitLogs.groupBy { it.date }
+            val tasksByDay = r.tasks.groupBy { it.date }
+            val pagesByDay = r.reading.associate { it.date to it.pages }
+            Dates.daysBetween(from, to).map { d ->
+                val k = d.toString()
+                Scoring.computeDay(
+                    date = d,
+                    prayers = prayersByDay[k].orEmpty(),
+                    habits = r.habits,
+                    habitLogs = logsByDay[k].orEmpty(),
+                    tasks = tasksByDay[k].orEmpty(),
+                    pages = pagesByDay[k] ?: 0,
+                    settings = s,
+                )
+            }
+        }
+    }
+
+    // ---------- Reset ----------
+
+    suspend fun clearAll() = withContext(Dispatchers.IO) { db.clearAllTables() }
+}
