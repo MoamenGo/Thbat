@@ -63,7 +63,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 @Composable
-fun TodayScreen(onOpenSettings: () -> Unit, onOpenAdhkar: (String) -> Unit, onOpenReading: () -> Unit, vm: TodayViewModel = viewModel()) {
+fun TodayScreen(onOpenSettings: () -> Unit, onOpenAdhkar: (String) -> Unit, onOpenReading: () -> Unit, onOpenPdf: (Long) -> Unit, vm: TodayViewModel = viewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     var addingTask by remember { mutableStateOf(false) }
     var taskMenu by remember { mutableStateOf<TaskItem?>(null) }
@@ -187,7 +187,11 @@ fun TodayScreen(onOpenSettings: () -> Unit, onOpenAdhkar: (String) -> Unit, onOp
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PillButton("+ صفحات", onClick = { bookPages = b })
-                            if (b.url.isNotBlank()) PillButton("افتح", onClick = { openBook(context, b.url) }, filled = false)
+                            if (b.localPath != null) {
+                                PillButton("اقرأ" + (b.lastPage?.let { " · ص $it" } ?: ""), onClick = { onOpenPdf(b.id) }, filled = false)
+                            } else if (b.url.isNotBlank()) {
+                                PillButton("افتح", onClick = { openBook(context, b.url) }, filled = false)
+                            }
                         }
                     }
                 }

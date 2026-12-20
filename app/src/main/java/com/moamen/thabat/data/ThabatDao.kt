@@ -117,6 +117,15 @@ interface ThabatDao {
     @Upsert
     suspend fun upsertBook(book: Book)
 
+    @Insert
+    suspend fun insertBook(book: Book): Long
+
+    @Query("SELECT * FROM books WHERE id = :id")
+    fun bookFlow(id: Long): Flow<Book?>
+
+    @Query("SELECT * FROM books WHERE id = :id")
+    suspend fun bookOnce(id: Long): Book?
+
     @Delete
     suspend fun deleteBook(book: Book)
 

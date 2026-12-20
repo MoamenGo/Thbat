@@ -23,6 +23,14 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+/** Version 3 lets a book keep a local PDF and the last page read. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `books` ADD COLUMN `localPath` TEXT")
+        db.execSQL("ALTER TABLE `books` ADD COLUMN `lastPage` INTEGER")
+    }
+}
+
 @Database(
     entities = [
         Goal::class, TaskItem::class, Habit::class, HabitLog::class,
@@ -30,7 +38,7 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         PeriodItem::class, PeriodReview::class, SettingEntry::class,
         Book::class, BookLog::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class ThabatDb : RoomDatabase() {
@@ -46,7 +54,7 @@ abstract class ThabatDb : RoomDatabase() {
                     context.applicationContext,
                     ThabatDb::class.java,
                     "thabat.db",
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
     }
 }

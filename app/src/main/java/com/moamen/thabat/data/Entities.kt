@@ -101,6 +101,10 @@ data class Book(
     val suggested: Boolean = false,
     val addedAt: String,
     val finishedAt: String? = null,
+    /** A downloaded PDF in app storage, or a content:// link to a PDF the user picked. */
+    val localPath: String? = null,
+    /** Last page opened in the in-app reader (1-based). */
+    val lastPage: Int? = null,
 )
 
 @Entity(tableName = "book_logs", primaryKeys = ["bookId", "date"])

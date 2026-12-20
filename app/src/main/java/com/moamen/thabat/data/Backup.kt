@@ -52,6 +52,7 @@ object Backup {
             JSONObject().put("id", b.id).put("title", b.title).put("author", b.author).put("category", b.category)
                 .put("url", b.url).put("status", b.status).put("pagesRead", b.pagesRead).put("totalPages", b.totalPages)
                 .put("suggested", b.suggested).put("addedAt", b.addedAt).put("finishedAt", b.finishedAt ?: JSONObject.NULL)
+                .put("lastPage", b.lastPage ?: JSONObject.NULL)
         })
         root.put("bookLogs", arr(dao.allBookLogs()) { l ->
             JSONObject().put("bookId", l.bookId).put("date", l.date).put("pages", l.pages)
@@ -97,7 +98,8 @@ object Backup {
         dao.insertBooks(list(root, "books") { o ->
             Book(o.getLong("id"), o.getString("title"), o.optString("author"), o.optString("category"), o.optString("url"),
                 o.optInt("status"), o.optInt("pagesRead"), o.optInt("totalPages"), o.optBoolean("suggested"),
-                o.getString("addedAt"), if (o.isNull("finishedAt")) null else o.optString("finishedAt"))
+                o.getString("addedAt"), if (o.isNull("finishedAt")) null else o.optString("finishedAt"),
+                null, if (o.isNull("lastPage")) null else o.optInt("lastPage"))
         })
         dao.insertBookLogs(list(root, "bookLogs") { o -> BookLog(o.getLong("bookId"), o.getString("date"), o.getInt("pages")) })
         dao.insertSettings(list(root, "settings") { o -> SettingEntry(o.getString("key"), o.getString("value")) })

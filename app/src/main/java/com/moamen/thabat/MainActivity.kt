@@ -36,6 +36,7 @@ import com.moamen.thabat.ui.goals.GoalsScreen
 import com.moamen.thabat.ui.prayer.PrayerScreen
 import com.moamen.thabat.ui.quran.MushafScreen
 import com.moamen.thabat.ui.quran.QuranScreen
+import com.moamen.thabat.ui.reading.PdfReaderScreen
 import com.moamen.thabat.ui.reading.ReadingScreen
 import com.moamen.thabat.ui.settings.SettingsScreen
 import com.moamen.thabat.ui.theme.Th
@@ -73,7 +74,7 @@ private fun Tab.icon(): ImageVector = when (this) {
 @Composable
 private fun ThabatRoot() {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
-    // Full-screen pages over the tabs: "settings", "reading", "mushaf:<page>", "adhkar:<category>".
+    // Full-screen pages over the tabs: "settings", "reading", "pdf:<book>:<back>", "mushaf:<page>", "adhkar:<category>".
     var overlay by rememberSaveable { mutableStateOf("") }
 
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -88,7 +89,14 @@ private fun ThabatRoot() {
             overlay == "settings" -> SettingsScreen(onBack = close)
             overlay.startsWith("mushaf:") -> MushafScreen(startPage = overlay.substringAfter(":").toIntOrNull() ?: 1, onBack = close)
             overlay.startsWith("adhkar:") -> AdhkarScreen(category = overlay.substringAfter(":"), onBack = close)
-            overlay == "reading" -> ReadingScreen(onBack = close)
+            overlay == "reading" -> ReadingScreen(onBack = close, onOpenPdf = { overlay = "pdf:$it:reading" })
+            overlay.startsWith("pdf:") -> {
+                // "pdf:<bookId>:<where to go back>"
+                val parts = overlay.split(":")
+                val back = parts.getOrNull(2).orEmpty()
+                BackHandler { overlay = back }
+                PdfReaderScreen(bookId = parts.getOrNull(1)?.toLongOrNull() ?: -1L, onBack = { overlay = back })
+            }
             else -> overlay = ""
         }
         return
@@ -121,7 +129,7 @@ private fun ThabatRoot() {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
-                Tab.Today -> TodayScreen(onOpenSettings = { overlay = "settings" }, onOpenAdhkar = openAdhkar, onOpenReading = { overlay = "reading" })
+                Tab.Today -> TodayScreen(onOpenSettings = { overlay = "settings" }, onOpenAdhkar = openAdhkar, onOpenReading = { overlay = "reading" }, onOpenPdf = { overlay = "pdf:$it:" })
                 Tab.Prayer -> PrayerScreen(onOpenAdhkar = openAdhkar)
                 Tab.Quran -> QuranScreen(onOpenMushaf = { overlay = "mushaf:$it" }, onOpenAdhkar = openAdhkar)
                 Tab.Goals -> GoalsScreen()

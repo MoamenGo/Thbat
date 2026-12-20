@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.provider.OpenableColumns
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,6 +53,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.moamen.thabat.ThabatApp
 import com.moamen.thabat.data.Book
+import com.moamen.thabat.data.BookFiles
 import com.moamen.thabat.data.BookLog
 import com.moamen.thabat.domain.Dates
 import com.moamen.thabat.ui.components.Chip
@@ -85,7 +90,53 @@ class ReadingViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addPages(book: Book, pages: Int) = viewModelScope.launch { repo.addBookPages(book, pages, LocalDate.now()) }
     fun setStatus(book: Book, status: Int) = viewModelScope.launch { repo.setBookStatus(book, status, LocalDate.now()) }
-    fun delete(book: Book) = viewModelScope.launch { repo.deleteBook(book) }
+    fun delete(book: Book) = viewModelScope.launch {
+        BookFiles.deleteLocal(getApplication(), book)
+        repo.deleteBook(book)
+    }
+
+    /** Download progress per book id: percent 0–100, or -1 while the size is unknown. */
+    val downloads = mutableStateMapOf<Long, Int>()
+
+    fun download(book: Book, onReady: (Long) -> Unit) {
+        val url = BookFiles.pdfUrl(book) ?: return
+        if (downloads.containsKey(book.id)) return
+        downloads[book.id] = -1
+        viewModelScope.launch {
+            try {
+                val path = BookFiles.download(getApplication(), book, url) { done, total ->
+                    downloads[book.id] = if (total > 0) (done * 100 / total).toInt() else -1
+                }
+                val fresh = repo.dao.bookOnce(book.id) ?: book
+                repo.dao.upsertBook(fresh.copy(localPath = path, status = if (fresh.status == 0) 1 else fresh.status))
+                onReady(book.id)
+            } catch (e: Exception) {
+                Toast.makeText(getApplication(), "مقدرتش أنزّل الكتاب: ${e.message ?: "اتأكد من النت"}", Toast.LENGTH_LONG).show()
+            } finally {
+                downloads.remove(book.id)
+            }
+        }
+    }
+
+    fun attachFile(book: Book, uri: Uri, onReady: (Long) -> Unit) = viewModelScope.launch {
+        BookFiles.keepAccess(getApplication(), uri)
+        val fresh = repo.dao.bookOnce(book.id) ?: book
+        repo.dao.upsertBook(fresh.copy(localPath = uri.toString(), status = if (fresh.status == 0) 1 else fresh.status))
+        onReady(book.id)
+    }
+
+    fun addFromFile(uri: Uri, onReady: (Long) -> Unit) = viewModelScope.launch {
+        val app = getApplication<Application>()
+        BookFiles.keepAccess(app, uri)
+        var name = "كتاب"
+        app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) name = c.getString(0)?.removeSuffix(".pdf")?.removeSuffix(".PDF") ?: name
+        }
+        val id = repo.dao.insertBook(
+            Book(title = name, author = "", category = "ملفاتي", url = "", status = 1, addedAt = LocalDate.now().toString(), localPath = uri.toString()),
+        )
+        onReady(id)
+    }
     fun save(book: Book) = viewModelScope.launch { repo.dao.upsertBook(book) }
 }
 
@@ -103,7 +154,7 @@ private val filters = listOf("بقرأه", "عايز أقرأه", "خلّصته"
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ReadingScreen(onBack: () -> Unit, vm: ReadingViewModel = viewModel()) {
+fun ReadingScreen(onBack: () -> Unit, onOpenPdf: (Long) -> Unit, vm: ReadingViewModel = viewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var filter by rememberSaveable { mutableIntStateOf(if (st.books.any { it.status == 1 }) 0 else 1) }
@@ -112,6 +163,28 @@ fun ReadingScreen(onBack: () -> Unit, vm: ReadingViewModel = viewModel()) {
     var startFor by remember { mutableStateOf<Book?>(null) }
     var editFor by remember { mutableStateOf<Book?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var attachTo by remember { mutableStateOf<Book?>(null) }
+
+    val pickForBook = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val b = attachTo
+        if (uri != null && b != null) vm.attachFile(b, uri, onOpenPdf)
+        attachTo = null
+    }
+    val pickNew = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.addFromFile(uri, onOpenPdf)
+    }
+
+    /** Reads inside the app: opens the local PDF, downloads it first, or asks for the file. */
+    fun readInApp(b: Book) {
+        when {
+            b.localPath != null -> onOpenPdf(b.id)
+            BookFiles.pdfUrl(b) != null -> vm.download(b, onOpenPdf)
+            else -> {
+                attachTo = b
+                pickForBook.launch(arrayOf("application/pdf"))
+            }
+        }
+    }
 
     val categories = st.books.map { it.category }.filter { it.isNotBlank() }.distinct()
     val shown = st.books.filter { b ->
@@ -131,7 +204,8 @@ fun ReadingScreen(onBack: () -> Unit, vm: ReadingViewModel = viewModel()) {
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = Th.Ink) }
             Text("القراءة", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Th.Ink, modifier = Modifier.weight(1f))
-            PillButton("+ كتاب", onClick = { adding = true }, modifier = Modifier.padding(end = 8.dp))
+            PillButton("+ PDF", onClick = { pickNew.launch(arrayOf("application/pdf")) }, filled = false)
+            PillButton("+ كتاب", onClick = { adding = true }, modifier = Modifier.padding(horizontal = 8.dp))
         }
 
         LazyColumn(
@@ -181,7 +255,7 @@ fun ReadingScreen(onBack: () -> Unit, vm: ReadingViewModel = viewModel()) {
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color.White)
                         .border(1.dp, if (b.status == 1) Th.Primary else Th.Line, RoundedCornerShape(16.dp))
-                        .combinedClickable(onClick = { openBook(context, b.url) }, onLongClick = { editFor = b })
+                        .combinedClickable(onClick = { readInApp(b) }, onLongClick = { editFor = b })
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -196,10 +270,24 @@ fun ReadingScreen(onBack: () -> Unit, vm: ReadingViewModel = viewModel()) {
                     if (b.status == 2 && b.finishedAt != null) {
                         Text("خلّصته " + Dates.shortDate(LocalDate.parse(b.finishedAt)), fontSize = 12.sp, color = Th.Muted)
                     }
+                    val progress = vm.downloads[b.id]
+                    if (progress != null) {
+                        Text(
+                            if (progress >= 0) "جاري التنزيل… $progress%" else "جاري التنزيل…",
+                            fontSize = 12.sp, color = Th.Primary,
+                        )
+                        if (progress >= 0) ProgressBar(progress / 100f, height = 4.dp)
+                    }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (b.url.isNotBlank()) PillButton("افتح الكتاب", onClick = { openBook(context, b.url) }, filled = false)
+                        val readLabel = when {
+                            b.localPath != null -> "اقرأ" + (b.lastPage?.let { " · ص $it" } ?: "")
+                            BookFiles.pdfUrl(b) != null -> "نزّل واقرأ"
+                            else -> "اختار ملف PDF"
+                        }
+                        PillButton(readLabel, onClick = { readInApp(b) })
+                        if (b.url.isNotBlank()) PillButton("صفحته على النت", onClick = { openBook(context, b.url) }, filled = false)
                         when (b.status) {
-                            0 -> PillButton("ابدأ", onClick = { startFor = b })
+                            0 -> PillButton("ابدأ", onClick = { startFor = b }, filled = false)
                             1 -> {
                                 PillButton("+ صفحات", onClick = { pagesFor = b })
                                 PillButton("خلّصته", onClick = { vm.setStatus(b, 2) }, filled = false)
@@ -212,7 +300,7 @@ fun ReadingScreen(onBack: () -> Unit, vm: ReadingViewModel = viewModel()) {
 
             item {
                 Text(
-                    "الكتب المقترحة من مكتبة مؤسسة هنداوي المجانية. «افتح الكتاب» بيفتح صفحته، ومنها تقرأ أونلاين أو تنزّل PDF. اضغط مطولًا على أي كتاب لتعديله أو حذفه.",
+                    "الكتب المقترحة من مكتبة مؤسسة هنداوي المجانية. «نزّل واقرأ» بينزّل الـ PDF مرة واحدة وبعدها بيتفتح جوه التطبيق من غير نت. «+ PDF» بيضيف أي كتاب عندك على الموبايل. اضغط مطولًا على أي كتاب لتعديله أو حذفه.",
                     fontSize = 12.sp, color = Th.Muted,
                 )
             }

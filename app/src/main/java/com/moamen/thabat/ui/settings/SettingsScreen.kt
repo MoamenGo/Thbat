@@ -303,7 +303,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel()) {
             }
         }
 
-        item { Text("ثبات · الإصدار 0.3.0", fontSize = 12.sp, color = Th.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+        item { Text("ثبات · الإصدار 0.4.0", fontSize = 12.sp, color = Th.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
     }
 
     if (newHabit || editingHabit != null) {
